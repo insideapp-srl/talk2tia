@@ -38,7 +38,10 @@ public sealed class TiaSession : IDisposable
         {
             throw new McpException(
                 "TIA Portal denied Openness access. Make sure the user is a member of the 'Siemens TIA Openness' " +
-                $"group and confirm the access dialog in TIA Portal. Details: {ex.Message}", ex);
+                "group and confirm the access dialog in TIA Portal. Only an administrator can add a user to the group " +
+                "(on a company PC, ask IT): net localgroup \"Siemens TIA Openness\" \"DOMAIN\\user\" /add from an " +
+                "elevated prompt, then sign out and in again (run talk2tia --doctor to check). " +
+                $"Details: {ex.Message}", ex);
         }
         catch (EngineeringUserAbortException ex)
         {

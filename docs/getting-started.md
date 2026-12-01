@@ -11,10 +11,26 @@ work inside Siemens TIA Portal V21 through the official Openness API.
 - Windows 10/11 x64
 - TIA Portal V21 with the **TIA Portal Openness** option installed
 - The Windows user must be a member of the local group **Siemens TIA Openness**
-  (sign out and in again after being added)
+  (sign out and in again after being added). Adding a user to the group requires **administrator rights**: on a
+  company PC ask your IT department. See [Openness user group](#openness-user-group).
 - .NET Framework 4.8 (included in Windows 10/11)
 
 Run `talk2tia --doctor` to check the environment.
+
+### Openness user group
+
+TIA Portal accepts Openness connections only from members of the local group **Siemens TIA Openness**, created by the
+TIA Portal setup. Only an administrator can add users to it. From a PowerShell or Command Prompt opened with
+*Run as administrator*:
+
+```powershell
+net localgroup "Siemens TIA Openness" "DOMAIN\user" /add
+```
+
+Replace `DOMAIN\user` with the account that runs TIA Portal (`whoami` prints it). Alternatively use *Computer
+Management* → *Local Users and Groups* → *Groups* → *Siemens TIA Openness* → *Add*. On domain PCs the group membership
+may be managed by Group Policy: in that case the IT department must add it there. The new membership takes effect after
+signing out and in again (or restarting).
 
 ## Build from source
 

@@ -133,7 +133,7 @@ const en = {
     title: 'Frequently asked questions',
     items: [
       { q: 'Which AI clients can I use?', a: 'Any client that supports the Model Context Protocol: Claude Code, Claude Desktop and other MCP clients. Talk2Tia communicates over stdio.' },
-      { q: 'Do I need an Openness licence?', a: 'You need TIA Portal V21 with the Openness option installed and your Windows user in the “Siemens TIA Openness” group. Talk2Tia neither includes nor redistributes Siemens components.' },
+      { q: 'Do I need an Openness licence?', a: 'You need TIA Portal V21 with the Openness option installed and your Windows user in the “Siemens TIA Openness” group. Only an administrator can add a user to that group: on a company PC, ask your IT department. Talk2Tia neither includes nor redistributes Siemens components.' },
       { q: 'Are changes immediate?', a: 'Yes. Attached to an open instance, Talk2Tia works in the project in real time. Changes stay unsaved until you save them.' },
       { q: 'Can it harm the plant?', a: 'Destructive operations require explicit confirmation. Downloads to the CPU must always be approved, and stopping the CPU or re-initializing DBs must be authorized separately.' },
       { q: 'Can I limit the available tools?', a: 'Yes, with the TALK2TIA_TOOLSETS variable (for example “plc,library”). Fewer tools mean less context for the model and more focused answers.' },
@@ -320,7 +320,7 @@ const it: Dict = {
     title: 'Domande frequenti',
     items: [
       { q: 'Quali client AI posso usare?', a: 'Qualunque client compatibile con il Model Context Protocol: Claude Code, Claude Desktop e gli altri client MCP. Talk2Tia comunica via stdio.' },
-      { q: 'Serve una licenza Openness?', a: 'Serve TIA Portal V21 con l’opzione Openness installata e l’utente Windows nel gruppo “Siemens TIA Openness”. Talk2Tia non include né ridistribuisce componenti Siemens.' },
+      { q: 'Serve una licenza Openness?', a: 'Serve TIA Portal V21 con l’opzione Openness installata e l’utente Windows nel gruppo “Siemens TIA Openness”. Solo un amministratore può aggiungere un utente a quel gruppo: su un PC aziendale chiedi al reparto IT. Talk2Tia non include né ridistribuisce componenti Siemens.' },
       { q: 'Le modifiche sono immediate?', a: 'Sì. Collegato a un’istanza aperta, Talk2Tia lavora nel progetto in tempo reale. Le modifiche restano non salvate finché non le salvi tu.' },
       { q: 'Può fare danni sull’impianto?', a: 'Le operazioni distruttive richiedono conferma esplicita. Il download verso la CPU va sempre approvato, e lo stop della CPU o la reinizializzazione dei DB vanno autorizzati a parte.' },
       { q: 'Posso limitare i tool disponibili?', a: 'Sì, con la variabile TALK2TIA_TOOLSETS (ad esempio “plc,library”). Meno tool significa meno contesto per il modello e risposte più mirate.' },

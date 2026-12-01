@@ -9,7 +9,7 @@
   Desktop updates extensions itself, the MSI self-updater is only for MSI installs.
 
 .EXAMPLE
-  ./build/mcpb.ps1 -Version 1.1.0 -PublishDir artifacts/publish -OutDir dist
+  ./build/mcpb.ps1 -Version 1.1.1 -PublishDir artifacts/publish -OutDir dist
 #>
 [CmdletBinding()]
 param(

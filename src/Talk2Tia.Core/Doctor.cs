@@ -24,7 +24,7 @@ public static class Doctor
 
         var inGroup = IsInOpennessGroup();
         ok &= Check("User in 'Siemens TIA Openness' group", inGroup,
-            inGroup ? WindowsIdentity.GetCurrent().Name : "add the user to the group, then sign out and in again");
+            inGroup ? WindowsIdentity.GetCurrent().Name : GroupHint(WindowsIdentity.GetCurrent().Name));
 
         if (dir is not null)
         {
@@ -111,6 +111,12 @@ public static class Doctor
         Console.WriteLine($"[{(passed ? " OK " : "FAIL")}] {name}: {detail}");
         return passed;
     }
+
+    /// <summary>How to join the Openness group: it needs an administrator, so say so and give the exact command.</summary>
+    internal static string GroupHint(string user) =>
+        "an administrator must add the user to the group (on a company PC, ask IT). From an elevated prompt: " +
+        $"net localgroup \"Siemens TIA Openness\" \"{user}\" /add  - then sign out and in again. " +
+        "Guide: https://talk2tia.insideapp.it/docs/#openness-user-group";
 
     private static bool IsInOpennessGroup()
     {
