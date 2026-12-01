@@ -8,6 +8,16 @@ Versions `0.x` were public betas; 1.0.0 is the first stable release.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-01
+
+### Changed
+
+- The documentation (README, getting started guide, website FAQ) now states that only an administrator can add a user
+  to the "Siemens TIA Openness" group, with the `net localgroup` command and the Computer Management steps.
+- `talk2tia --doctor` and the "Openness access denied" error explain that an administrator must add the user to the
+  group and print the command to run. The `talk2tia` skill tells the assistant to explain this setup step instead of
+  reporting it as a bug.
+
 ## [1.1.0] - 2026-11-27
 
 ### Added
@@ -163,7 +173,8 @@ First public beta.
 - Signed MSI installer and portable zip.
 - Website with documentation in English and Italian.
 
-[Unreleased]: https://github.com/insideapp-srl/talk2tia/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/insideapp-srl/talk2tia/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/insideapp-srl/talk2tia/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/insideapp-srl/talk2tia/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/insideapp-srl/talk2tia/compare/v0.13.0...v1.0.0
 [0.13.0]: https://github.com/insideapp-srl/talk2tia/compare/v0.12.0...v0.13.0

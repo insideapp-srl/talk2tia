@@ -9,10 +9,26 @@ di lavorare dentro Siemens TIA Portal V21 tramite l'API ufficiale Openness.
 - Windows 10/11 x64
 - TIA Portal V21 con l'opzione **TIA Portal Openness** installata
 - L'utente Windows deve far parte del gruppo locale **Siemens TIA Openness**
-  (dopo l'aggiunta serve un logout e un nuovo login)
+  (dopo l'aggiunta serve un logout e un nuovo login). Per aggiungere un utente al gruppo servono i **diritti di
+  amministratore**: su un PC aziendale chiedi al reparto IT. Vedi [Gruppo utenti Openness](#gruppo-utenti-openness).
 - .NET Framework 4.8 (incluso in Windows 10/11)
 
 Lancia `talk2tia --doctor` per verificare l'ambiente.
+
+### Gruppo utenti Openness
+
+TIA Portal accetta connessioni Openness solo dai membri del gruppo locale **Siemens TIA Openness**, creato
+dall'installazione di TIA Portal. Solo un amministratore può aggiungere utenti al gruppo. Da un PowerShell o un Prompt
+dei comandi aperto con *Esegui come amministratore*:
+
+```powershell
+net localgroup "Siemens TIA Openness" "DOMINIO\utente" /add
+```
+
+Sostituisci `DOMINIO\utente` con l'account che usa TIA Portal (lo stampa il comando `whoami`). In alternativa usa
+*Gestione computer* → *Utenti e gruppi locali* → *Gruppi* → *Siemens TIA Openness* → *Aggiungi*. Sui PC in dominio
+l'appartenenza ai gruppi può essere gestita da Criteri di gruppo: in quel caso deve aggiungerla il reparto IT. La
+modifica vale dopo un logout e un nuovo login (o un riavvio).
 
 ## Compilare dai sorgenti
 

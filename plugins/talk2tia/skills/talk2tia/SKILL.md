@@ -22,5 +22,9 @@ this skill adds how to present the work to the user. Read the topic file that ma
 - Tools marked destructive that act on the plant (download, operating mode, writing variables of a running CPU) need the
   user's explicit approval every time.
 - The project is not saved until `project_save`: say so when you finish a batch of changes.
+- If TIA Portal denies Openness access, the Windows user is usually not in the local "Siemens TIA Openness" group (or
+  has not signed out and in since being added). Tell the user that only an administrator can add it (on a company PC,
+  the IT department), with `net localgroup "Siemens TIA Openness" "DOMAIN\user" /add` from an elevated prompt and
+  `talk2tia --doctor` to check. This is a setup step, not a Talk2Tia bug.
 - When a Talk2Tia tool fails unexpectedly, needs a workaround or lacks a feature, finish the task and then offer once to
   report it to the maintainers (see [feedback.md](feedback.md), tool `portal_feedback_report`).
