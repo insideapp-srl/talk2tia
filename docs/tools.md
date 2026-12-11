@@ -1,6 +1,10 @@
-# Talk2Tia — Tool catalog
+# Writing over a library type instance is refused unless allowLibraryDetach=true: change types with lib_type_write. |
+Writing over a library type instance is refused unless allowLibraryDetach=true: change types with lib_type_write. |
+Writing over a library type instance is refused unless allowLibraryDetach=true: change types with lib_type_write. |
+Writing over a library type instance is refused unless allowLibraryDetach=true: change types with lib_type_write. |
+Talk2Tia — Tool catalog
 
-124 tools grouped in toolsets. Choose toolsets, a readonly profile and single tools with the configuration file or the
+125 tools grouped in toolsets. Choose toolsets, a readonly profile and single tools with the configuration file or the
 `TALK2TIA_TOOLSETS` environment variable (comma separated:
 `portal,hardware,plc,online,diagnostics,diagnostics_write,library,hmi,object`; default: all). `portal` is always enabled.
 See *Configuration* in the getting started guide.
@@ -170,9 +174,10 @@ Act on the running CPU. Excluded from the readonly profile; every call needs `co
 | `lib_archive_global` |  | Archives a global library (.zal21). |
 | `lib_browse` | RO | Shows the content of a library: type folders, types with their versions (state, default, author) and master copies. |
 | `lib_type_info` | RO | Details of a library type: all versions, dependencies, dependents and the instances in a PLC. |
-| `lib_create_type_from_block` |  | Creates a new library type from an existing block or PLC data type (like 'Add type' in TIA Portal). The new type is created in the project library (optionally in a type folder). |
+| `lib_create_type_from_block` |  | Creates a new library type from the code of an existing block or PLC data type. Openness cannot turn the existing object itself into a type instance (as 'Add type' does in TIA Portal): the type gets a new name (typeName) and its instance is created next to the source, which stays a plain object. Replace the uses of the source with the instance, then delete the source if it is no longer needed. Without typeName, only an error explains this. |
 | `lib_instantiate_type` |  | Creates an instance of a library type (block or PLC data type) in a PLC. Uses the default version unless 'version' is given. |
-| `lib_type_edit` |  | Starts editing a project library type: creates an in-work version and its test instance (like 'Edit type'). Then change the instance with plc_write_* tools, compile, and finish with lib_type_release (or lib_type_discard). |
+| `lib_type_edit` |  | Starts editing a project library type: creates an in-work version and its test instance (like 'Edit type'). To change the code use lib_type_write (plc_write_* cannot import over a type instance); finish with lib_type_release (or lib_type_discard). |
+| `lib_type_write` | ⚠ | Changes the code of a project library type (block or PLC data type) without losing the connection of its instances: the edited SIMATIC SD document becomes a new in-work version of the type (like 'Edit type' and editing the test instance in TIA Portal), the instance used as test instance stays connected. This is the way to edit blocks that are library type instances: plc_write_* would replace them with plain blocks. Read the code with lib_export_type or plc_read_block format='document'. Optionally releases the version and updates the instances in all PLCs. If the type already has an in-work version, overwrite=true replaces it. |
 | `lib_type_release` |  | Releases the in-work version of a project library type (like 'Release version'). |
 | `lib_type_discard` | ⚠ | Discards the in-work version of a project library type. Requires confirm=true. |
 | `lib_type_set_default` |  | Sets which version of a library type is the default. |

@@ -10,7 +10,7 @@
 
 <p align="center">
   <img alt="Status: stable" src="https://img.shields.io/badge/status-stable-42ba96" />
-  <img alt="Version 1.1.1" src="https://img.shields.io/badge/version-1.1.1-335eea" />
+  <img alt="Version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-335eea" />
   <img alt="TIA Portal V21" src="https://img.shields.io/badge/TIA%20Portal-V21-1b2a4e" />
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-42ba96" />
   <a href="https://ko-fi.com/insideappsrl"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/support-Ko--fi-ff5e5b?logo=kofi&logoColor=white" /></a>
@@ -29,7 +29,7 @@
 
 ## What it does
 
-Talk2Tia exposes **124 MCP tools** to Claude Code, Claude Desktop or any MCP client, so you can work on a TIA Portal
+Talk2Tia exposes **125 MCP tools** to Claude Code, Claude Desktop or any MCP client, so you can work on a TIA Portal
 project in plain language:
 
 - **PLC code** — read and write SCL as source, LAD/FBD through SIMATIC SD text documents, anything else via SimaticML

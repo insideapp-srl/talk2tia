@@ -78,15 +78,21 @@ public sealed class TypeTools(TiaSession tia)
         [Description(PlcParam)] string? plc = null,
         [Description("Target type group path (created if missing).")] string? group = null,
         [Description("Replace an existing type.")] bool overwrite = false,
-        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true)
+        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true,
+        [Description(BlockTools.AllowDetachParam)] bool allowLibraryDetach = false)
         => tia.RunAsync(() =>
         {
             var software = Locator.FindPlc(tia.Project, plc);
-            var target = Locator.ResolveTypeGroup(software, group, create: true);
             var text = CodeTransfer.ContentOrFile(content, filePath, format);
             var typeNames = format.Trim().Equals("xml", StringComparison.OrdinalIgnoreCase)
                 ? BlockSnapshot.NamesInXml(text).ToList()
                 : new List<string> { name ?? string.Empty };
+            if (overwrite)
+            {
+                LibraryLink.EnsureNotTypeInstances(software, typeNames, allowLibraryDetach);
+            }
+
+            var target = Locator.ResolveTypeGroup(software, group, create: true);
             var before = showDiff ? BlockSnapshot.CaptureAll(software, typeNames) : new Dictionary<string, BlockText>();
             using var ws = new Workspace();
             switch (format.Trim().ToLowerInvariant())

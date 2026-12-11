@@ -20,6 +20,10 @@ public sealed class BlockTools(TiaSession tia)
     private const string PlcParam = "PLC software, CPU or device name. Optional when the project has one PLC.";
     private const string BlockParam = "Block name, or 'Group/SubGroup/Name' path.";
 
+    internal const string AllowDetachParam = "Allow replacing library type instances. The replaced object is no longer connected to " +
+                                             "its library type: change library types with lib_type_write instead. Set it only " +
+                                             "when the user explicitly wants to disconnect the object from the library.";
+
     [McpServerTool(Name = "plc_list", ReadOnly = true, Idempotent = true)]
     [Description("Lists the PLCs in the active project with device, CPU and type.")]
     public Task<string> ListPlcs() => tia.RunAsync(() =>
@@ -147,7 +151,8 @@ public sealed class BlockTools(TiaSession tia)
         [Description("Allow replacing blocks/types that already exist.")] bool overwrite = false,
         [Description("Keep the external source in the project after generation.")] bool keepSource = false,
         [Description("Name of the external source (default: generated).")] string? sourceName = null,
-        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true)
+        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true,
+        [Description(AllowDetachParam)] bool allowLibraryDetach = false)
         => tia.RunAsync(() =>
         {
             var source = CodeTransfer.ContentOrFile(content, filePath, "SCL source");
@@ -166,6 +171,8 @@ public sealed class BlockTools(TiaSession tia)
             {
                 throw new McpException($"These objects already exist and would be replaced: {string.Join(", ", existing)}. Call again with overwrite=true.");
             }
+
+            LibraryLink.EnsureNotTypeInstances(software, existing, allowLibraryDetach);
 
             var extension = CodeTransfer.NormalizeSourceExtension(kind, source);
             var before = showDiff ? BlockSnapshot.CaptureAll(software, existing) : new Dictionary<string, BlockText>();
@@ -194,7 +201,8 @@ public sealed class BlockTools(TiaSession tia)
         [Description(PlcParam)] string? plc = null,
         [Description("Target block group path (created if missing).")] string? group = null,
         [Description("Allow replacing an existing block.")] bool overwrite = false,
-        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true)
+        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true,
+        [Description(AllowDetachParam)] bool allowLibraryDetach = false)
         => tia.RunAsync(() =>
         {
             var software = Locator.FindPlc(tia.Project, plc);
@@ -204,6 +212,11 @@ public sealed class BlockTools(TiaSession tia)
                 throw new McpException($"Block '{name}' already exists. Call again with overwrite=true to replace it.");
             }
 
+            if (exists)
+            {
+                LibraryLink.EnsureNotTypeInstances(software, new[] { name }, allowLibraryDetach);
+            }
+
             var target = Locator.ResolveBlockGroup(software, group, create: true);
             var before = showDiff && exists ? BlockSnapshot.CaptureAll(software, new[] { name }) : new Dictionary<string, BlockText>();
             using var ws = new Workspace();
@@ -211,7 +224,7 @@ public sealed class BlockTools(TiaSession tia)
             var result = target.Blocks.ImportFromDocuments(dir, baseName, overwrite ? ImportDocumentOptions.Override : ImportDocumentOptions.None);
             return new
             {
-                replaced = exists,
+                replaced = exists && result.State != DocumentResultState.Failure,
                 result = CodeTransfer.Summarize(result.State.ToString(), result.Messages.Select(m => m.Message)),
                 blocks = result.ImportedPlcBlocks.Select(b => b.Name).ToList(),
                 hint = "Run plc_compile to check the block.",
@@ -230,13 +243,19 @@ public sealed class BlockTools(TiaSession tia)
         [Description("Replace existing blocks with the same name.")] bool overwrite = false,
         [Description("Import even if the block interface changes structurally.")] bool ignoreStructuralChanges = false,
         [Description("Import even if referenced objects are missing.")] bool ignoreMissingReferences = false,
-        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true)
+        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true,
+        [Description(AllowDetachParam)] bool allowLibraryDetach = false)
         => tia.RunAsync(() =>
         {
             var software = Locator.FindPlc(tia.Project, plc);
-            var target = Locator.ResolveBlockGroup(software, group, create: true);
             var xml = CodeTransfer.ContentOrFile(content, filePath, "SimaticML XML");
             var names = BlockSnapshot.NamesInXml(xml);
+            if (overwrite)
+            {
+                LibraryLink.EnsureNotTypeInstances(software, names, allowLibraryDetach);
+            }
+
+            var target = Locator.ResolveBlockGroup(software, group, create: true);
             var before = showDiff ? BlockSnapshot.CaptureAll(software, names) : new Dictionary<string, BlockText>();
             using var ws = new Workspace();
             var file = ws.FileOf("import.xml");

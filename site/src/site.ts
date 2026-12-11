@@ -19,7 +19,7 @@ export function url(path: string): string {
 }
 
 export const stats = {
-  tools: 124,
+  tools: 125,
   toolsets: 9,
 };
 
