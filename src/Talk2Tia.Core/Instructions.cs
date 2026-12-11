@@ -32,8 +32,9 @@ Editing PLC code
 - Every write tool returns "diff": Markdown with a unified diff (SCL/DB/UDT) or, for LAD/FBD, the changed networks drawn
   before and after. Show it to the user as it is (keep the code blocks intact), then explain the change. To let the user
   review a change before writing it, use plc_diff_block. plc_render_block draws the networks of a block on request.
-- Close the block in the TIA Portal editor before writing it if TIA reports that it is open or in use. Library type
-  instances are write-protected: open the type for editing with lib_type_edit first (see Libraries).
+- Close the block in the TIA Portal editor before writing it if TIA reports that it is open or in use.
+- Blocks and PLC data types that are library type instances are changed through their type with lib_type_write, never
+  with plc_write_*: an import replaces the object and disconnects it from the library (see Libraries).
 - SCL: plc_read_block with format "scl" returns the source; edit it; plc_write_scl imports it back (blocks are created or
   replaced) and reports compile-relevant messages. Always run plc_compile afterwards.
 - LAD/FBD (KOP/FUP): plc_read_block with format "document" returns the SIMATIC SD textual form (.s7dcl + .s7res);
@@ -44,7 +45,11 @@ Editing PLC code
 
 Libraries
 - lib_browse shows the project library or a global library (types, versions, master copies).
-- Typical flow for changing a type: lib_type_edit -> modify the test instance (plc_write_*) -> plc_compile -> lib_type_release.
+- Changing a type keeps its instances connected: read the code (lib_export_type, or plc_read_block format "document" on
+  an instance), edit the SIMATIC SD document, lib_type_write (new in-work version, the instance stays connected as test
+  instance) -> plc_compile -> lib_type_release -> lib_update_project for the instances in the other PLCs. lib_type_write
+  can also release and update in the same call (release=true, updateProject=true). lib_update_project removes type
+  instances that nothing references: tell the user before running it on such instances.
 - lib_update_project / lib_update_library / lib_harmonize / lib_cleanup mirror the TIA Portal library commands.
 
 Diagnostics and debugging

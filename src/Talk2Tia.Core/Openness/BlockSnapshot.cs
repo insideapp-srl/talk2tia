@@ -95,13 +95,14 @@ internal static class BlockSnapshot
         return parts.Count == 0 ? null : string.Join("\n\n---\n\n", parts);
     }
 
-    /// <summary>Names of the blocks declared in a SimaticML document.</summary>
+    /// <summary>Names of the blocks and PLC data types declared in a SimaticML document.</summary>
     public static IReadOnlyList<string> NamesInXml(string xml)
     {
         try
         {
             return XDocument.Parse(xml).Descendants()
-                .Where(e => e.Name.LocalName.StartsWith("SW.Blocks.", StringComparison.Ordinal) && e.Parent?.Name.LocalName == "Document")
+                .Where(e => (e.Name.LocalName.StartsWith("SW.Blocks.", StringComparison.Ordinal) || e.Name.LocalName.StartsWith("SW.Types.", StringComparison.Ordinal))
+                            && e.Parent?.Name.LocalName == "Document")
                 .Select(e => e.Element("AttributeList")?.Element("Name")?.Value)
                 .Where(n => !string.IsNullOrWhiteSpace(n))
                 .Select(n => n!)

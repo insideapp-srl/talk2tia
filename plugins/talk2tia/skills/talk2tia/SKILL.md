@@ -21,6 +21,10 @@ this skill adds how to present the work to the user. Read the topic file that ma
   result.
 - Tools marked destructive that act on the plant (download, operating mode, writing variables of a running CPU) need the
   user's explicit approval every time.
+- Blocks and PLC data types that are library type instances are changed with `lib_type_write` (a new version of the
+  type, instances stay connected), not with `plc_write_*`. If a `plc_write_*` tool refuses because the object is a type
+  instance, switch to `lib_type_write`; use `allowLibraryDetach=true` only when the user explicitly wants to disconnect
+  the object from the library.
 - The project is not saved until `project_save`: say so when you finish a batch of changes.
 - If TIA Portal denies Openness access, the Windows user is usually not in the local "Siemens TIA Openness" group (or
   has not signed out and in since being added). Tell the user that only an administrator can add it (on a company PC,

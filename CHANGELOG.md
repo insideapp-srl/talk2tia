@@ -8,6 +8,36 @@ Versions `0.x` were public betas; 1.0.0 is the first stable release.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-11
+
+### Added
+
+- `lib_type_write`: changes the code of a project library type (block or PLC data type) from an edited SIMATIC SD
+  document without losing the connection of its instances. The document becomes a new in-work version of the type,
+  the instance used as test instance stays connected, and the call can also release the version and update the
+  instances in all PLCs (`release`, `updateProject`). Returns the diff like the other write tools.
+- Opt-in end-to-end test of library type editing against a real TIA Portal (`TALK2TIA_E2E_DIR`, see
+  `LibraryTypeWriteTests`).
+
+### Changed
+
+- `plc_write_scl`, `plc_write_document`, `plc_write_xml` and `plc_write_type` refuse to overwrite a block or PLC data
+  type that is a library type instance: the import replaced it with a plain object disconnected from the library (on
+  a released instance) or failed (on an instance in test). They point to `lib_type_write`; `allowLibraryDetach=true`
+  still disconnects the object on purpose.
+- The server instructions and the `talk2tia` skill describe the new flow for library types (`lib_type_write` ->
+  `plc_compile` -> `lib_type_release` -> `lib_update_project`) and warn that `lib_update_project` removes type
+  instances that nothing references.
+
+### Fixed
+
+- `lib_create_type_from_block` and `lib_import_type` failed with "The selected target is invalid": they now pass the
+  program block folder (or the PLC data type folder) as test environment, as TIA Portal expects.
+- `lib_create_type_from_block` takes the new `typeName` parameter: Openness cannot turn the source block itself into a
+  type instance (its test instance would clash with the source name), so the type and its instance get a new name and
+  the source stays a plain block. Without `typeName` the tool explains this instead of failing in TIA Portal.
+- `plc_write_document` reported `replaced: true` when the import failed.
+
 ## [1.1.1] - 2026-12-01
 
 ### Changed
@@ -173,7 +203,8 @@ First public beta.
 - Signed MSI installer and portable zip.
 - Website with documentation in English and Italian.
 
-[Unreleased]: https://github.com/insideapp-srl/talk2tia/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/insideapp-srl/talk2tia/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/insideapp-srl/talk2tia/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/insideapp-srl/talk2tia/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/insideapp-srl/talk2tia/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/insideapp-srl/talk2tia/compare/v0.13.0...v1.0.0

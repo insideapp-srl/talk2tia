@@ -45,6 +45,37 @@ public sealed class CodeTransferTests
             declared.ToArray());
     }
 
+    [Theory]
+    [InlineData("{\n    S7_Optimized := \"TRUE\"\n}\nTYPE \"MotorData\"\n    STRUCT\n    END_STRUCT;\nEND_TYPE", true)]
+    [InlineData("{\n    S7_PreferredLanguage := \"LAD\"\n}\nFUNCTION_BLOCK \"FB_Motor\"\nEND_FUNCTION_BLOCK", false)]
+    public void Library_documents_are_classified_as_block_or_plc_data_type(string document, bool expected)
+    {
+        Assert.Equal(expected, LibraryLink.DocumentDeclaresPlcDataType(document));
+    }
+
+    [Theory]
+    [InlineData("{\n    S7_Version := \"0.1\"\n}\nFUNCTION_BLOCK \"FB_Motor\"\n    VAR_INPUT\n    END_VAR\nEND_FUNCTION_BLOCK", "FUNCTION_BLOCK \"FB_MotorT\"")]
+    [InlineData("TYPE MotorData\n    STRUCT\n    END_STRUCT;\nEND_TYPE", "TYPE \"FB_MotorT\"")]
+    public void Library_document_declaration_is_renamed(string document, string expected)
+    {
+        var renamed = LibraryLink.RenameDeclaration(document, "FB_MotorT");
+        Assert.Contains(expected, renamed);
+        Assert.Single(CodeTransfer.DeclaredObjects(renamed));
+    }
+
+    [Fact]
+    public void Simatic_ml_names_include_blocks_and_plc_data_types()
+    {
+        const string xml = """
+            <Document>
+              <SW.Blocks.FB ID="0"><AttributeList><Name>FB_Motor</Name></AttributeList></SW.Blocks.FB>
+              <SW.Types.PlcStruct ID="1"><AttributeList><Name>MotorData</Name></AttributeList></SW.Types.PlcStruct>
+            </Document>
+            """;
+
+        Assert.Equal(new[] { "FB_Motor", "MotorData" }, BlockSnapshot.NamesInXml(xml).ToArray());
+    }
+
     [Fact]
     public void End_keywords_are_not_mistaken_for_declarations()
     {

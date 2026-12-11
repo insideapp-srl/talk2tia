@@ -13,6 +13,7 @@ using Siemens.Engineering.Library.Types;
 using Siemens.Engineering.SW;
 using Siemens.Engineering.SW.Blocks;
 using Siemens.Engineering.SW.Types;
+using Talk2Tia.Core.Diff;
 using Talk2Tia.Core.Openness;
 
 namespace Talk2Tia.Core.Tools;
@@ -180,15 +181,28 @@ public sealed class LibraryTools(TiaSession tia)
     // ---------- Types ----------
 
     [McpServerTool(Name = "lib_create_type_from_block", Destructive = false)]
-    [Description("Creates a new library type from an existing block or PLC data type (like 'Add type' in TIA Portal). " +
-                 "The new type is created in the project library (optionally in a type folder).")]
+    [Description("Creates a new library type from the code of an existing block or PLC data type. Openness cannot turn the " +
+                 "existing object itself into a type instance (as 'Add type' does in TIA Portal): the type gets a new name " +
+                 "(typeName) and its instance is created next to the source, which stays a plain object. Replace the uses of " +
+                 "the source with the instance, then delete the source if it is no longer needed. Without typeName, " +
+                 "only an error explains this.")]
     public Task<string> CreateTypeFromBlock(
         [Description("Block or PLC data type name/path.")] string source,
+        [Description("Name of the new type and of its instance; must differ from the source name.")] string? typeName = null,
         [Description(PlcParam)] string? plc = null,
         [Description("Type folder path in the project library (created if missing).")] string? folder = null,
         [Description(LibParam)] string library = "project")
         => tia.RunAsync(() =>
         {
+            var sourceName = Locator.SplitLast(source).Name;
+            if (string.IsNullOrWhiteSpace(typeName) || Locator.NameEquals(typeName!, sourceName))
+            {
+                throw new McpException(
+                    $"Openness cannot turn '{sourceName}' itself into a library type instance: creating the type also creates an " +
+                    "instance with the type name, which clashes with the source. Call again with typeName set to a new name " +
+                    "(e.g. '" + sourceName + "_T'); the instance is created with that name and the source stays a plain object.");
+            }
+
             var software = Locator.FindPlc(tia.Project, plc);
             var lib = Library(library);
             var targetFolder = ResolveTypeFolder(lib.TypeFolder, folder, create: true);
@@ -202,12 +216,16 @@ public sealed class LibraryTools(TiaSession tia)
                 throw new McpException("Export of the source failed: " + string.Join(" | ", exported.Messages.Select(m => m.Message)));
             }
 
-            var baseName = CodeTransfer.SafeFileName(block?.Name ?? Locator.SplitLast(source).Name);
-            var result = targetFolder.Types.CreateFromDocuments(ws.Directory, baseName, software, LibraryImportOptions.None);
+            var baseName = CodeTransfer.SafeFileName(typeName!);
+            LibraryLink.RenameDocuments(ws.Directory, CodeTransfer.SafeFileName(block?.Name ?? sourceName), baseName, typeName!);
+            var result = targetFolder.Types.CreateFromDocuments(ws.Directory, baseName, LibraryLink.TestEnvironment(software, plcDataType: block is null), LibraryImportOptions.None);
             return new
             {
                 state = result.TransferResultState.ToString(),
                 created = result.CreatedType?.Name,
+                instance = typeName,
+                hint = "The type has an in-work version with its test instance: run plc_compile and lib_type_release. " +
+                       $"'{sourceName}' is unchanged and not connected to the type.",
                 messages = result.Messages.Select(m => m.Message).ToList(),
             };
         });
@@ -245,7 +263,8 @@ public sealed class LibraryTools(TiaSession tia)
 
     [McpServerTool(Name = "lib_type_edit", Destructive = false)]
     [Description("Starts editing a project library type: creates an in-work version and its test instance (like 'Edit type'). " +
-                 "Then change the instance with plc_write_* tools, compile, and finish with lib_type_release (or lib_type_discard).")]
+                 "To change the code use lib_type_write (plc_write_* cannot import over a type instance); finish with " +
+                 "lib_type_release (or lib_type_discard).")]
     public Task<string> EditType(
         [Description(TypeParam)] string type,
         [Description("Version to edit (default: default version).")] string? version = null,
@@ -275,6 +294,95 @@ public sealed class LibraryTools(TiaSession tia)
                 inWorkVersion = inWork.VersionNumber.ToString(),
                 state = inWork.State.ToString(),
                 hint = "Modify the test instance, run plc_compile, then lib_type_release.",
+            };
+        });
+
+    [McpServerTool(Name = "lib_type_write", Destructive = true)]
+    [Description("Changes the code of a project library type (block or PLC data type) without losing the connection of its " +
+                 "instances: the edited SIMATIC SD document becomes a new in-work version of the type (like 'Edit type' and " +
+                 "editing the test instance in TIA Portal), the instance used as test instance stays connected. This is the " +
+                 "way to edit blocks that are library type instances: plc_write_* would replace them with plain blocks. " +
+                 "Read the code with lib_export_type or plc_read_block format='document'. Optionally releases the version and " +
+                 "updates the instances in all PLCs. If the type already has an in-work version, overwrite=true replaces it.")]
+    public Task<string> WriteType(
+        [Description(TypeParam + " Project library only.")] string type,
+        [Description("Content of the edited .s7dcl document. The declared name must stay the type name.")] string document,
+        [Description("Content of the .s7res resource document (texts, comments). Optional: the current texts are kept when omitted.")] string? resources = null,
+        [Description(PlcParam + " Where the test instance lives; default: a PLC that already has an instance of the type.")] string? plc = null,
+        [Description("Replace the existing in-work version of the type (its pending changes are lost).")] bool overwrite = false,
+        [Description("Release the new version right after writing it.")] bool release = false,
+        [Description("Version number for the release, e.g. 1.0.3 (default: the in-work number).")] string? version = null,
+        [Description("Version comment for the release.")] string? comment = null,
+        [Description("After the release, update the instances in all PLCs to the new version (lib_update_project). " +
+                     "Note: TIA Portal removes instances that nothing references (no call, no instance DB).")] bool updateProject = false,
+        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true)
+        => tia.RunAsync(() =>
+        {
+            var t = FindType(tia.Project.ProjectLibrary, type);
+            if (t is not (CodeBlockLibraryType or PlcTypeLibraryType))
+            {
+                throw new McpException($"'{t.Name}' is a {t.GetType().Name}: lib_type_write supports block types and PLC data types.");
+            }
+
+            var inWork = t.Versions.FirstOrDefault(v => v.State == LibraryTypeVersionState.InWork);
+            if (inWork is not null && !overwrite)
+            {
+                throw new McpException($"Type '{t.Name}' already has the in-work version {inWork.VersionNumber}. Call again with overwrite=true " +
+                                       "to replace it with this document, or release/discard it first (lib_type_release / lib_type_discard).");
+            }
+
+            var current = inWork ?? PickVersion(t, null);
+            var software = TestPlc(t, plc);
+            var diffErrors = new List<string>();
+            var before = showDiff || resources is null ? Snapshot(t, current, software, diffErrors) : null;
+
+            using var ws = new Workspace();
+            var (dir, baseName) = CodeTransfer.WriteDocuments(t.Name, document, resources ?? before?.Resources, ws);
+            var result = t.Versions.CreateFromDocuments(dir, baseName, LibraryLink.TestEnvironment(software, LibraryLink.IsPlcDataType(t)),
+                inWork is null ? CreateOptions.None : CreateOptions.Override, LibraryImportOptions.None);
+            var written = result.CreatedVersion
+                          ?? t.Versions.FirstOrDefault(v => v.State == LibraryTypeVersionState.InWork)
+                          ?? throw new McpException("TIA Portal reported no new version: " + string.Join(" | ", result.Messages.Select(m => m.Message)));
+            var after = showDiff ? Snapshot(t, written, software, diffErrors) : null;
+            var diff = showDiff && after is not null ? BlockDiff.Describe(before, after) ?? $"**`{t.Name}`** — no changes." : null;
+            var writtenNumber = written.VersionNumber.ToString();
+
+            string? released = null;
+            int? updatedPlcs = null;
+            if (release)
+            {
+                written.Release(CreateOrReleaseDependenciesMode.AutomaticallyCreateOrReleaseDependenciesIfRequired,
+                    version is null ? written.VersionNumber : Version.Parse(version),
+                    written.Author ?? Environment.UserName,
+                    comment ?? string.Empty);
+                var releasedVersion = t.Versions.OrderByDescending(v => v.VersionNumber).First();
+                released = releasedVersion.VersionNumber.ToString();
+                if (updateProject)
+                {
+                    var scopes = Locator.AllSoftware(tia.Project).Select(s => s.Software).OfType<PlcSoftware>().Cast<IUpdateProjectScope>().ToList();
+                    tia.Project.ProjectLibrary.UpdateProject(new List<ILibraryTypeOrFolderSelection> { t }, scopes, DeleteUnusedVersionsMode.DoNotDelete);
+                    updatedPlcs = scopes.Count;
+                }
+            }
+
+            var instances = Locator.AllSoftware(tia.Project).Select(s => s.Software).OfType<PlcSoftware>()
+                .SelectMany(s => t.Versions.SelectMany(v => v.FindInstances(s).Select(i => $"{s.Name}: {ValueFormatter.Describe(i.LibraryTypeInstance)} V{v.VersionNumber}")))
+                .ToList();
+            return new
+            {
+                type = t.Name,
+                state = result.TransferResultState.ToString(),
+                messages = result.Messages.Select(m => m.Message).Where(m => !string.IsNullOrWhiteSpace(m)).ToList(),
+                inWorkVersion = released is null ? writtenNumber : null,
+                released,
+                updatedPlcs,
+                testInstancePlc = software.Name,
+                instances,
+                hint = released is null
+                    ? "Run plc_compile, then lib_type_release (or call again with release=true) and lib_update_project for the other PLCs."
+                    : updatedPlcs is null ? "Run lib_update_project to move the instances in the other PLCs to the new version." : "Run plc_compile.",
+                diff,
+                diffError = showDiff && diff is null ? string.Join("; ", diffErrors) : null,
             };
         });
 
@@ -418,14 +526,18 @@ public sealed class LibraryTools(TiaSession tia)
         {
             var lib = Library(library);
             var dir = Guard.Directory(directory);
-            IEngineeringObject env = Locator.FindPlc(tia.Project, plc);
+            var software = Locator.FindPlc(tia.Project, plc);
             if (asVersionOf is not null)
             {
-                var r = FindType(lib, asVersionOf).Versions.CreateFromDocuments(dir, name, env, CreateOptions.None, LibraryImportOptions.None);
+                var existing = FindType(lib, asVersionOf);
+                var r = existing.Versions.CreateFromDocuments(dir, name, LibraryLink.TestEnvironment(software, LibraryLink.IsPlcDataType(existing)),
+                    CreateOptions.None, LibraryImportOptions.None);
                 return new { state = r.TransferResultState.ToString(), messages = r.Messages.Select(m => m.Message).ToList() };
             }
 
-            var result = ResolveTypeFolder(lib.TypeFolder, folder, create: true).Types.CreateFromDocuments(dir, name, env, LibraryImportOptions.None);
+            var declaresType = dir.GetFiles(name + ".s7dcl").Select(f => LibraryLink.DocumentDeclaresPlcDataType(CodeTransfer.ReadText(f))).FirstOrDefault();
+            var result = ResolveTypeFolder(lib.TypeFolder, folder, create: true).Types.CreateFromDocuments(dir, name,
+                LibraryLink.TestEnvironment(software, declaresType), LibraryImportOptions.None);
             return new { state = result.TransferResultState.ToString(), created = result.CreatedType?.Name, messages = result.Messages.Select(m => m.Message).ToList() };
         });
 
@@ -599,6 +711,81 @@ public sealed class LibraryTools(TiaSession tia)
         }
 
         return ObjectPath.FindGlobalLibrary(tia, name);
+    }
+
+    /// <summary>The PLC that hosts the test instance: the given one, else one that already has an instance of the type.</summary>
+    private PlcSoftware TestPlc(LibraryType type, string? plc)
+    {
+        if (plc is not null)
+        {
+            return Locator.FindPlc(tia.Project, plc);
+        }
+
+        var withInstance = Locator.AllSoftware(tia.Project).Select(s => s.Software).OfType<PlcSoftware>()
+            .FirstOrDefault(s => type.Versions.Any(v => v.FindInstances(s).Any()));
+        return withInstance ?? Locator.FindPlc(tia.Project, null);
+    }
+
+    /// <summary>
+    /// Text of a type version for the diff: the version export, else the instance of that version in the test PLC.
+    /// Null (with the reasons added to <paramref name="errors"/>) when neither can be exported.
+    /// </summary>
+    private static BlockText? Snapshot(LibraryType type, LibraryTypeVersion version, PlcSoftware software, List<string> errors)
+    {
+        var (text, error) = TryExportDocument(type, version);
+        if (text is not null)
+        {
+            return text;
+        }
+
+        errors.Add(error!);
+        var instance = version.FindInstances(software).Select(i => i.LibraryTypeInstance).FirstOrDefault();
+        if (instance is PlcBlock block)
+        {
+            return BlockSnapshot.TryCapture(software, block.Name, preferDocument: true);
+        }
+
+        if (instance is PlcType plcType)
+        {
+            return BlockSnapshot.TryCapture(software, plcType.Name);
+        }
+
+        errors.Add($"no instance of V{version.VersionNumber} in {software.Name}");
+        return null;
+    }
+
+    /// <summary>
+    /// SIMATIC SD document of a type version. Text is null when the version cannot be exported, with the reason in
+    /// Error: the diff is best effort, the change is written anyway.
+    /// </summary>
+    private static (BlockText? Text, string? Error) TryExportDocument(LibraryType type, LibraryTypeVersion version)
+    {
+        try
+        {
+            var formats = type.GetSupportedExportFormats().ToList();
+            var format = formats.FirstOrDefault(f => f.IndexOf("SimaticSD", StringComparison.OrdinalIgnoreCase) >= 0) ?? formats.FirstOrDefault();
+            if (format is null)
+            {
+                return (null, $"type '{type.Name}' supports no document export");
+            }
+
+            using var ws = new Workspace();
+            var result = version.ExportAsDocuments(ws.Directory, CodeTransfer.SafeFileName(type.Name), format, LibraryExportOptions.None);
+            var files = ws.Directory.GetFiles("*", SearchOption.AllDirectories);
+            var document = files.FirstOrDefault(f => f.Extension.Equals(".s7dcl", StringComparison.OrdinalIgnoreCase));
+            if (document is null)
+            {
+                return (null, $"export V{version.VersionNumber} ({format}): {result.TransferResultState}, no .s7dcl in " +
+                              $"[{string.Join(", ", files.Select(f => f.Name))}]; {string.Join(" | ", result.Messages.Select(m => m.Message))}");
+            }
+
+            var resources = files.FirstOrDefault(f => f.Extension.Equals(".s7res", StringComparison.OrdinalIgnoreCase));
+            return (new BlockText(type.Name, BlockText.KindDocument, CodeTransfer.ReadText(document), resources is null ? null : CodeTransfer.ReadText(resources)), null);
+        }
+        catch (Exception ex) when (ex is EngineeringException or InvalidOperationException or IOException or NotSupportedException)
+        {
+            return (null, $"export V{version.VersionNumber}: {ex.Message}");
+        }
     }
 
     private UserGlobalLibrary UserLibrary(string name) =>
