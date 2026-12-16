@@ -10,7 +10,8 @@ const base = process.env.SITE_BASE ?? '/';
 export default defineConfig({
   site,
   base,
-  trailingSlash: 'ignore',
+  // GitHub Pages serves every page with a trailing slash and redirects the other form.
+  trailingSlash: 'always',
   i18n: {
     defaultLocale: 'en',
     locales: ['en', 'it'],

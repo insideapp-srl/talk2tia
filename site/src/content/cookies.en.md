@@ -6,7 +6,7 @@ on cookies of the Italian Data Protection Authority (Garante) of 10 June 2021.
 
 ## Data controller
 
-InsideApp S.r.l., VAT no. 12703330014 ("InsideApp"). Contact: [www.insideapp.it/contact.html](https://www.insideapp.it/contact.html).
+InsideApp S.r.l., VAT no. 12703330014 ("InsideApp"). Contact: [insideapp.it/contatti](https://insideapp.it/contatti).
 
 ## What cookies are
 

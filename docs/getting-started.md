@@ -295,5 +295,5 @@ You can also ask directly: *"report this problem to the Talk2Tia developers"*.
 Talk2Tia is provided "as is", without warranty of any kind. InsideApp S.r.l. accepts no liability for any damage,
 loss of data, production downtime, injury or other consequence arising from its use, including changes made by AI
 assistants to projects, PLC programs or plants. Every change must be reviewed, tested and approved by qualified
-personnel before it reaches a real machine. See the [LICENSE](https://github.com/insideapp-srl/talk2tia/blob/main/LICENSE) and the [legal notice](https://talk2tia.insideapp.it/legal) on the website for the full terms;
+personnel before it reaches a real machine. See the [LICENSE](https://github.com/insideapp-srl/talk2tia/blob/main/LICENSE) and the [legal notice](https://talk2tia.insideapp.it/legal/) on the website for the full terms;
 the MSI setup asks you to accept them before installing.

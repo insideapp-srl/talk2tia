@@ -4,11 +4,14 @@ export const languages = { en: 'English', it: 'Italiano' } as const;
 export type Lang = keyof typeof languages;
 export const defaultLang: Lang = 'en';
 
-/** Site-relative path for a language: English lives at the root, Italian under /it. */
+/**
+ * Site-relative path for a language: English lives at the root, Italian under /it.
+ * Always ends with a slash, the form GitHub Pages serves without a redirect.
+ */
 export function localePath(lang: Lang, path = '/'): string {
-  const clean = path.startsWith('/') ? path : `/${path}`;
-  if (lang === defaultLang) return clean;
-  return clean === '/' ? '/it/' : `/it${clean}`;
+  const slug = path.replace(/^\/+|\/+$/g, '');
+  const clean = slug ? `/${slug}/` : '/';
+  return lang === defaultLang ? clean : `/it${clean}`;
 }
 
 /** Strips the language prefix: /it/docs -> /docs. */
@@ -169,14 +172,14 @@ const en = {
     legal: 'Released under the MIT licence. Siemens, SIMATIC and TIA Portal are trademarks of Siemens AG. Talk2Tia is not affiliated with Siemens AG.',
   },
   docs: {
-    title: 'Documentation — Talk2Tia',
+    title: 'Connect Claude to TIA Portal V21: setup guide — Talk2Tia',
     description: 'Install Talk2Tia, connect Claude or another MCP client to Siemens TIA Portal V21 and edit SCL and LAD code with AI.',
     badge: 'Documentation',
     heading: 'Getting started',
     lead: 'Requirements, installation, MCP client configuration and how code editing works.',
   },
   tools: {
-    title: 'Tool catalog — Talk2Tia',
+    title: 'TIA Portal MCP tools: full catalog — Talk2Tia',
     description: `All ${stats.tools} Talk2Tia MCP tools for Siemens TIA Portal V21 Openness: projects, hardware, PLC blocks, tags, libraries, online and HMI.`,
     badge: 'Catalog',
     heading: `${stats.tools} tools, ${stats.toolsets} toolsets`,
@@ -356,14 +359,14 @@ const it: Dict = {
     legal: 'Rilasciato con licenza MIT. Siemens, SIMATIC e TIA Portal sono marchi di Siemens AG. Talk2Tia non è affiliato a Siemens AG.',
   },
   docs: {
-    title: 'Documentazione — Talk2Tia',
+    title: 'Collegare Claude a TIA Portal V21: guida — Talk2Tia',
     description: 'Installa Talk2Tia, collega Claude o un altro client MCP a Siemens TIA Portal V21 e modifica codice SCL e KOP con l’AI.',
     badge: 'Documentazione',
     heading: 'Per iniziare',
     lead: 'Requisiti, installazione, configurazione dei client MCP e funzionamento della modifica del codice.',
   },
   tools: {
-    title: 'Catalogo tool — Talk2Tia',
+    title: 'Tool MCP per TIA Portal: catalogo completo — Talk2Tia',
     description: `Tutti i ${stats.tools} tool MCP di Talk2Tia per Siemens TIA Portal V21 Openness: progetti, hardware, blocchi PLC, tag, librerie, online e HMI.`,
     badge: 'Catalogo',
     heading: `${stats.tools} tool, ${stats.toolsets} gruppi`,
