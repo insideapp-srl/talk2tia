@@ -6,7 +6,7 @@ strumenti di tracciamento del Garante per la protezione dei dati personali del 1
 
 ## Titolare del trattamento
 
-InsideApp S.r.l., P.IVA 12703330014 ("InsideApp"). Contatti: [www.insideapp.it/contact.html](https://www.insideapp.it/contact.html).
+InsideApp S.r.l., P.IVA 12703330014 ("InsideApp"). Contatti: [insideapp.it/contatti](https://insideapp.it/contatti).
 
 ## Cosa sono i cookie
 

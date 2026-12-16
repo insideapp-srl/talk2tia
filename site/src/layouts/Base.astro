@@ -23,9 +23,11 @@ interface Props {
   lang: Lang;
   title?: string;
   description?: string;
+  /** Keeps the page (404) out of search engines. */
+  noindex?: boolean;
 }
 
-const { lang } = Astro.props;
+const { lang, noindex = false } = Astro.props;
 const dict = t(lang);
 const title = Astro.props.title ?? dict.meta.title;
 const description = Astro.props.description ?? dict.meta.description;
@@ -39,7 +41,7 @@ const structuredData = {
   '@graph': [
     {
       '@type': 'Organization',
-      '@id': 'https://www.insideapp.it/#organization',
+      '@id': 'https://insideapp.it/#organization',
       name: 'InsideApp S.r.l.',
       url: links.insideapp,
       vatID: 'IT12703330014',
@@ -50,7 +52,7 @@ const structuredData = {
       url: home,
       name: 'Talk2Tia',
       inLanguage: ['en', 'it'],
-      publisher: { '@id': 'https://www.insideapp.it/#organization' },
+      publisher: { '@id': 'https://insideapp.it/#organization' },
     },
     {
       '@type': 'SoftwareApplication',
@@ -69,8 +71,8 @@ const structuredData = {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
       downloadUrl: links.download,
       codeRepository: links.repo,
-      author: { '@id': 'https://www.insideapp.it/#organization' },
-      publisher: { '@id': 'https://www.insideapp.it/#organization' },
+      author: { '@id': 'https://insideapp.it/#organization' },
+      publisher: { '@id': 'https://insideapp.it/#organization' },
     },
   ],
 };
@@ -82,9 +84,10 @@ const structuredData = {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
-    <link rel="alternate" hreflang="x-default" href={alternates[0].href} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    {!noindex && <link rel="canonical" href={canonical} />}
+    {!noindex && alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
+    {!noindex && <link rel="alternate" hreflang="x-default" href={alternates[0].href} />}
     <link rel="icon" type="image/svg+xml" href={url('/favicon.svg')} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
@@ -124,7 +127,8 @@ const structuredData = {
   <body>
     <a class="sr-skip" href="#main">{dict.nav.skip}</a>
     <BetaBanner lang={lang} />
-    <Navbar lang={lang} basePath={basePath} />
+    {/* The 404 page has no translation of its own: its language switch goes to the home page. */}
+    <Navbar lang={lang} basePath={noindex ? '/' : basePath} />
     <main id="main">
       <slot />
     </main>

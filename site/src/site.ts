@@ -8,8 +8,8 @@ export const links = {
   download: latest?.msi.url ?? 'https://github.com/insideapp-srl/talk2tia/releases',
   issues: 'https://github.com/insideapp-srl/talk2tia/issues',
   kofi: 'https://ko-fi.com/insideappsrl',
-  insideapp: 'https://www.insideapp.it',
-  contact: 'https://www.insideapp.it/contact.html',
+  insideapp: 'https://insideapp.it/',
+  contact: 'https://insideapp.it/contatti',
 };
 
 /** Prefixes a site-relative path with the configured base ('/' on the custom domain talk2tia.insideapp.it). */
