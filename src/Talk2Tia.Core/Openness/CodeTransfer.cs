@@ -189,14 +189,24 @@ internal static class CodeTransfer
     public static (DirectoryInfo Dir, string Name) WriteDocuments(string name, string document, string? resources, Workspace ws)
     {
         var baseName = SafeFileName(name);
-        File.WriteAllText(ws.PathOf(baseName + ".s7dcl"), document, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        File.WriteAllText(ws.PathOf(baseName + ".s7dcl"), WithCrLf(document), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         if (!string.IsNullOrWhiteSpace(resources))
         {
-            File.WriteAllText(ws.PathOf(baseName + ".s7res"), resources, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            File.WriteAllText(ws.PathOf(baseName + ".s7res"), WithCrLf(resources!), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         }
 
         return (ws.Directory, baseName);
     }
+
+    /// <summary>
+    /// SIMATIC SD documents with Windows line ends (CRLF), as TIA Portal exports them. TIA Portal V21 exports the lines of
+    /// an SCL network after the first with the document indentation (8 spaces) in front, and removes it on import only
+    /// when the lines end with CRLF: with LF line ends (text passed by an MCP client, files edited on other systems) every
+    /// import moved those lines right by 8 spaces.
+    /// </summary>
+    public static string WithCrLf(string text) => LineEnd.Replace(text, "\r\n");
+
+    private static readonly Regex LineEnd = new(@"\r\n|\r|\n", RegexOptions.Compiled);
 
     public static object Summarize(string state, IEnumerable<string> messages) => new
     {
@@ -206,7 +216,7 @@ internal static class CodeTransfer
 
     public static string ReadText(FileInfo file) => File.ReadAllText(file.FullName, Encoding.UTF8);
 
-    public static string ContentOrFile(string? content, string? filePath, string what)
+    public static string ContentOrFile(string? content, string? filePath, string what, string contentParam = "content", string fileParam = "filePath")
     {
         if (!string.IsNullOrEmpty(content))
         {
@@ -218,7 +228,7 @@ internal static class CodeTransfer
             return File.ReadAllText(Guard(filePath!), Encoding.UTF8);
         }
 
-        throw new McpException($"Provide the {what} either inline ('content') or as a file ('filePath').");
+        throw new McpException($"Provide the {what} either inline ('{contentParam}') or as a file ('{fileParam}').");
     }
 
     private static string Guard(string path)

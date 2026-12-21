@@ -7,6 +7,7 @@ using ModelContextProtocol;
 using Siemens.Engineering;
 using Siemens.Engineering.Library.Types;
 using Siemens.Engineering.SW;
+using Siemens.Engineering.SW.Blocks;
 using Siemens.Engineering.SW.Types;
 
 namespace Talk2Tia.Core.Openness;
@@ -68,6 +69,27 @@ internal static class LibraryLink
     public static IEngineeringObject TestEnvironment(PlcSoftware plc, bool plcDataType) =>
         plcDataType ? plc.TypeGroup : plc.BlockGroup;
 
+    /// <summary>
+    /// Test environment for a new version of <paramref name="type"/>: the group of its instance in <paramref name="plc"/>
+    /// (the in-work instance first), so that TIA Portal replaces that instance where it is. With the PLC root folder as
+    /// environment, TIA Portal recreated an instance kept in a group at the root, or failed with "already exists".
+    /// Without an instance in the PLC: the root folder.
+    /// </summary>
+    public static IEngineeringObject TestEnvironment(PlcSoftware plc, LibraryType type)
+    {
+        var instance = type.Versions
+            .OrderByDescending(v => v.State == LibraryTypeVersionState.InWork)
+            .SelectMany(v => v.FindInstances(plc))
+            .Select(i => i.LibraryTypeInstance)
+            .FirstOrDefault();
+        return instance switch
+        {
+            PlcBlock block when block.Parent is PlcBlockGroup group => group,
+            PlcType plcType when plcType.Parent is PlcTypeGroup group => group,
+            _ => TestEnvironment(plc, IsPlcDataType(type)),
+        };
+    }
+
     /// <summary>True when the documents describe a PLC data type (TYPE ... END_TYPE) rather than a block.</summary>
     public static bool IsPlcDataType(LibraryType type) => type is PlcTypeLibraryType;
 
@@ -93,7 +115,7 @@ internal static class LibraryLink
                 text = RenameDeclaration(text, newName);
             }
 
-            File.WriteAllText(Path.Combine(directory.FullName, newBase + file.Extension), text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            File.WriteAllText(Path.Combine(directory.FullName, newBase + file.Extension), CodeTransfer.WithCrLf(text), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             if (!file.Name.Equals(newBase + file.Extension, System.StringComparison.OrdinalIgnoreCase))
             {
                 file.Delete();

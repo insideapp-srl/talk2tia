@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -303,10 +304,12 @@ public sealed class LibraryTools(TiaSession tia)
                  "editing the test instance in TIA Portal), the instance used as test instance stays connected. This is the " +
                  "way to edit blocks that are library type instances: plc_write_* would replace them with plain blocks. " +
                  "Read the code with lib_export_type or plc_read_block format='document'. Optionally releases the version and " +
-                 "updates the instances in all PLCs. If the type already has an in-work version, overwrite=true replaces it.")]
+                 "updates the instances in all PLCs. If the type already has an in-work version, overwrite=true replaces it. " +
+                 "The test instance stays in its block group. For large blocks pass the files with documentPath/resourcesPath " +
+                 "(e.g. those saved by plc_read_block outputDirectory) instead of the text.")]
     public Task<string> WriteType(
         [Description(TypeParam + " Project library only.")] string type,
-        [Description("Content of the edited .s7dcl document. The declared name must stay the type name.")] string document,
+        [Description("Content of the edited .s7dcl document. The declared name must stay the type name. Alternatively use documentPath.")] string? document = null,
         [Description("Content of the .s7res resource document (texts, comments). Optional: the current texts are kept when omitted.")] string? resources = null,
         [Description(PlcParam + " Where the test instance lives; default: a PLC that already has an instance of the type.")] string? plc = null,
         [Description("Replace the existing in-work version of the type (its pending changes are lost).")] bool overwrite = false,
@@ -315,9 +318,13 @@ public sealed class LibraryTools(TiaSession tia)
         [Description("Version comment for the release.")] string? comment = null,
         [Description("After the release, update the instances in all PLCs to the new version (lib_update_project). " +
                      "Note: TIA Portal removes instances that nothing references (no call, no instance DB).")] bool updateProject = false,
-        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true)
+        [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true,
+        [Description("Path of the edited .s7dcl file, instead of the document text.")] string? documentPath = null,
+        [Description("Path of the .s7res file, instead of the resources text (optional).")] string? resourcesPath = null)
         => tia.RunAsync(() =>
         {
+            var documentText = CodeTransfer.ContentOrFile(document, documentPath, ".s7dcl document", "document", "documentPath");
+            var resourcesText = resources ?? (string.IsNullOrWhiteSpace(resourcesPath) ? null : CodeTransfer.ContentOrFile(null, resourcesPath, ".s7res resources", "resources", "resourcesPath"));
             var t = FindType(tia.Project.ProjectLibrary, type);
             if (t is not (CodeBlockLibraryType or PlcTypeLibraryType))
             {
@@ -334,11 +341,11 @@ public sealed class LibraryTools(TiaSession tia)
             var current = inWork ?? PickVersion(t, null);
             var software = TestPlc(t, plc);
             var diffErrors = new List<string>();
-            var before = showDiff || resources is null ? Snapshot(t, current, software, diffErrors) : null;
+            var before = showDiff || resourcesText is null ? Snapshot(t, current, software, diffErrors) : null;
 
             using var ws = new Workspace();
-            var (dir, baseName) = CodeTransfer.WriteDocuments(t.Name, document, resources ?? before?.Resources, ws);
-            var result = t.Versions.CreateFromDocuments(dir, baseName, LibraryLink.TestEnvironment(software, LibraryLink.IsPlcDataType(t)),
+            var (dir, baseName) = CodeTransfer.WriteDocuments(t.Name, documentText, resourcesText ?? before?.Resources, ws);
+            var result = t.Versions.CreateFromDocuments(dir, baseName, LibraryLink.TestEnvironment(software, t),
                 inWork is null ? CreateOptions.None : CreateOptions.Override, LibraryImportOptions.None);
             var written = result.CreatedVersion
                           ?? t.Versions.FirstOrDefault(v => v.State == LibraryTypeVersionState.InWork)
@@ -530,13 +537,16 @@ public sealed class LibraryTools(TiaSession tia)
             if (asVersionOf is not null)
             {
                 var existing = FindType(lib, asVersionOf);
-                var r = existing.Versions.CreateFromDocuments(dir, name, LibraryLink.TestEnvironment(software, LibraryLink.IsPlcDataType(existing)),
+                using var versionWs = new Workspace();
+                var r = existing.Versions.CreateFromDocuments(CopyDocuments(dir, name, versionWs), name, LibraryLink.TestEnvironment(software, existing),
                     CreateOptions.None, LibraryImportOptions.None);
                 return new { state = r.TransferResultState.ToString(), messages = r.Messages.Select(m => m.Message).ToList() };
             }
 
             var declaresType = dir.GetFiles(name + ".s7dcl").Select(f => LibraryLink.DocumentDeclaresPlcDataType(CodeTransfer.ReadText(f))).FirstOrDefault();
-            var result = ResolveTypeFolder(lib.TypeFolder, folder, create: true).Types.CreateFromDocuments(dir, name,
+            using var ws = new Workspace();
+            var typeDir = CopyDocuments(dir, name, ws);
+            var result = ResolveTypeFolder(lib.TypeFolder, folder, create: true).Types.CreateFromDocuments(typeDir, name,
                 LibraryLink.TestEnvironment(software, declaresType), LibraryImportOptions.None);
             return new { state = result.TransferResultState.ToString(), created = result.CreatedType?.Name, messages = result.Messages.Select(m => m.Message).ToList() };
         });
@@ -857,6 +867,20 @@ public sealed class LibraryTools(TiaSession tia)
     {
         return Locator.FindByPath(TypesWithPath(lib.TypeFolder), t => t.Name, path)
                ?? throw new McpException($"Library type '{path}' not found. Use lib_browse.");
+    }
+
+    /// <summary>
+    /// Copies the documents <paramref name="name"/>.* to the workspace with CRLF line ends (see
+    /// <see cref="CodeTransfer.WithCrLf"/>), so that the files of the caller are not changed.
+    /// </summary>
+    private static DirectoryInfo CopyDocuments(DirectoryInfo source, string name, Workspace ws)
+    {
+        foreach (var file in source.GetFiles(name + ".*"))
+        {
+            File.WriteAllText(ws.PathOf(file.Name), CodeTransfer.WithCrLf(CodeTransfer.ReadText(file)), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        }
+
+        return ws.Directory;
     }
 
     private static LibraryTypeVersion PickVersion(LibraryType type, string? version)
