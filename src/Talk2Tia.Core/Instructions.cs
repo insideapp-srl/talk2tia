@@ -39,7 +39,8 @@ Editing PLC code
   replaced) and reports compile-relevant messages. Always run plc_compile afterwards.
 - LAD/FBD (KOP/FUP): plc_read_block with format "document" returns the SIMATIC SD textual form (.s7dcl + .s7res);
   edit and write it back with plc_write_document. Format "xml" (SimaticML) is the fallback for anything the document
-  format does not cover; write it back with plc_write_xml.
+  format does not cover; write it back with plc_write_xml. For large blocks save the documents with outputDirectory,
+  edit the files and pass documentPath/resourcesPath to plc_write_document or lib_type_write instead of the text.
 - Data types (UDT) work the same way with plc_read_type / plc_write_type / plc_write_scl (TYPE ... END_TYPE).
 - Tag tables: plc_get_tag_table, plc_upsert_tags, plc_delete_tags.
 

@@ -193,20 +193,26 @@ public sealed class BlockTools(TiaSession tia)
     [McpServerTool(Name = "plc_write_document", Destructive = true)]
     [Description("Creates or replaces a block from SIMATIC SD documents (the text form returned by plc_read_block format='document'). " +
                  "Use it to edit LAD/FBD (KOP/FUP) and SCL blocks directly in the open project. Replacing an existing block requires " +
-                 "overwrite=true (the user asking for the change is the approval).")]
+                 "overwrite=true (the user asking for the change is the approval). An existing block is replaced in its own " +
+                 "group unless 'group' is given. For large blocks pass the files with documentPath/resourcesPath.")]
     public Task<string> WriteDocument(
         [Description("Block name (also the document file name without extension).")] string name,
-        [Description("Content of the .s7dcl document.")] string document,
+        [Description("Content of the .s7dcl document. Alternatively use documentPath.")] string? document = null,
         [Description("Content of the .s7res resource document (texts, comments). Optional.")] string? resources = null,
         [Description(PlcParam)] string? plc = null,
-        [Description("Target block group path (created if missing).")] string? group = null,
+        [Description("Target block group path (created if missing). Default: the group of the existing block, else the root.")] string? group = null,
         [Description("Allow replacing an existing block.")] bool overwrite = false,
         [Description("Return a diff of the changes (Markdown, with LAD networks drawn before and after). Show it to the user.")] bool showDiff = true,
-        [Description(AllowDetachParam)] bool allowLibraryDetach = false)
+        [Description(AllowDetachParam)] bool allowLibraryDetach = false,
+        [Description("Path of the .s7dcl file, instead of the document text.")] string? documentPath = null,
+        [Description("Path of the .s7res file, instead of the resources text (optional).")] string? resourcesPath = null)
         => tia.RunAsync(() =>
         {
+            var documentText = CodeTransfer.ContentOrFile(document, documentPath, ".s7dcl document", "document", "documentPath");
+            var resourcesText = resources ?? (string.IsNullOrWhiteSpace(resourcesPath) ? null : CodeTransfer.ContentOrFile(null, resourcesPath, ".s7res resources", "resources", "resourcesPath"));
             var software = Locator.FindPlc(tia.Project, plc);
-            var exists = Locator.TryFindBlock(software, name) is not null;
+            var existing = Locator.TryFindBlock(software, name);
+            var exists = existing is not null;
             if (exists && !overwrite)
             {
                 throw new McpException($"Block '{name}' already exists. Call again with overwrite=true to replace it.");
@@ -217,10 +223,11 @@ public sealed class BlockTools(TiaSession tia)
                 LibraryLink.EnsureNotTypeInstances(software, new[] { name }, allowLibraryDetach);
             }
 
-            var target = Locator.ResolveBlockGroup(software, group, create: true);
+            // Replacing the block where it is keeps its group; TIA Portal would otherwise create a new block elsewhere.
+            var target = group is null && existing?.Parent is PlcBlockGroup own ? own : Locator.ResolveBlockGroup(software, group, create: true);
             var before = showDiff && exists ? BlockSnapshot.CaptureAll(software, new[] { name }) : new Dictionary<string, BlockText>();
             using var ws = new Workspace();
-            var (dir, baseName) = CodeTransfer.WriteDocuments(name, document, resources, ws);
+            var (dir, baseName) = CodeTransfer.WriteDocuments(name, documentText, resourcesText, ws);
             var result = target.Blocks.ImportFromDocuments(dir, baseName, overwrite ? ImportDocumentOptions.Override : ImportDocumentOptions.None);
             return new
             {

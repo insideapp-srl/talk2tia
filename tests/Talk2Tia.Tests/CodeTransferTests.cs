@@ -104,6 +104,34 @@ public sealed class CodeTransferTests
         Assert.Equal("Motor_Conveyor_1_", CodeTransfer.SafeFileName("Motor/Conveyor:1?"));
     }
 
+    [Theory]
+    [InlineData("A\nB\n\nC", "A\r\nB\r\n\r\nC")]
+    [InlineData("A\r\nB\rC\n", "A\r\nB\r\nC\r\n")]
+    [InlineData("A\r\nB\r\n", "A\r\nB\r\n")]
+    public void Documents_are_written_with_crlf_line_ends(string text, string expected)
+    {
+        Assert.Equal(expected, CodeTransfer.WithCrLf(text));
+    }
+
+    [Fact]
+    public void Written_documents_keep_their_indentation_and_get_crlf()
+    {
+        using var ws = new Workspace();
+        var (dir, name) = CodeTransfer.WriteDocuments("FB/A", "NETWORK\n        IF #A THEN\n            #B := TRUE;\n        END_IF;\nEND_NETWORK", "texts:\n- id: 1", ws);
+
+        Assert.Equal("FB_A", name);
+        Assert.Equal("NETWORK\r\n        IF #A THEN\r\n            #B := TRUE;\r\n        END_IF;\r\nEND_NETWORK",
+            System.IO.File.ReadAllText(System.IO.Path.Combine(dir.FullName, "FB_A.s7dcl")));
+        Assert.Equal("texts:\r\n- id: 1", System.IO.File.ReadAllText(System.IO.Path.Combine(dir.FullName, "FB_A.s7res")));
+    }
+
+    [Fact]
+    public void Missing_document_names_both_parameters()
+    {
+        var error = Assert.Throws<McpException>(() => CodeTransfer.ContentOrFile(null, null, ".s7dcl document", "document", "documentPath"));
+        Assert.Contains("'documentPath'", error.Message);
+    }
+
     [Fact]
     public void Large_content_is_truncated_when_returned_inline()
     {

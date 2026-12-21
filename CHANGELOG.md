@@ -8,6 +8,29 @@ Versions `0.x` were public betas; 1.0.0 is the first stable release.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
+### Added
+
+- `lib_type_write` and `plc_write_document` read the documents from files with the new `documentPath` and
+  `resourcesPath` parameters (for example the files saved by `plc_read_block` with `outputDirectory`), so large
+  blocks no longer have to be copied into the call.
+- Opt-in end-to-end test of SCL network round trips and block groups (`SclNetworkRoundTripTests`).
+
+### Fixed
+
+- Writing a SIMATIC SD document moved the lines of SCL networks after the first 8 spaces to the right, at every
+  write: TIA Portal removes the document indentation only from documents with Windows (CRLF) line ends, and MCP
+  clients pass the text with LF line ends. `plc_write_document`, `lib_type_write`, `plc_write_type`, `lib_import_type`
+  and `lib_create_type_from_block` now write the documents with CRLF line ends, so export -> write -> export gives the
+  same document. If you compensated the shift before writing (removing 8 spaces from those lines), stop doing it
+  from this version: it would now move the lines to the left.
+- `lib_type_write` (and `lib_import_type` with `asVersionOf`) moved the test instance from its block group to the
+  root of the program blocks, or failed with "already exists" when the type had no in-work version: the instance
+  is now updated in its own group.
+- `plc_write_document` with `overwrite=true` and no `group` replaces the block in its own group instead of the root.
+- `docs/tools.md` had a broken title.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added
@@ -203,7 +226,8 @@ First public beta.
 - Signed MSI installer and portable zip.
 - Website with documentation in English and Italian.
 
-[Unreleased]: https://github.com/insideapp-srl/talk2tia/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/insideapp-srl/talk2tia/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/insideapp-srl/talk2tia/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/insideapp-srl/talk2tia/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/insideapp-srl/talk2tia/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/insideapp-srl/talk2tia/compare/v1.0.0...v1.1.0
